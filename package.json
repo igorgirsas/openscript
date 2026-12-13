@@ -1,0 +1,16 @@
+{
+  "name": "openscript",
+  "version": "1.0.0",
+  "description": "Patient-held prescriptions on Arbitrum One",
+  "license": "MIT",
+  "scripts": {
+    "test": "node test/test.mjs"
+  },
+  "dependencies": {
+    "ethers": "^6.17.0",
+    "hardhat": "^2.30.0",
+    "html5-qrcode": "^2.3.8",
+    "qrcode-generator": "^1.4.4",
+    "solc": "^0.8.24"
+  }
+}
