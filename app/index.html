@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenScript</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="mmsdk.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f5; --card: #ffffff; --ink: #18211d; --muted: #5d6b64; --line: #dde3df;
+    --brand: #0f6b4f; --brand-ink: #ffffff; --brand-soft: #e3f1eb;
+    --warn: #9a5b00; --warn-soft: #fdf1dc; --bad: #a3261c; --bad-soft: #fbe6e3; --good: #13704f;
+    --radius: 10px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+  .bar { max-width: 1040px; margin: 0 auto; padding: 10px 20px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .logo { font-weight: 700; font-size: 18px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+  .logo span.mark { width: 26px; height: 26px; border-radius: 7px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 14px; }
+  .grow { flex: 1; }
+  .who { font-size: 13px; color: var(--muted); text-align: right; }
+  .who b { color: var(--ink); }
+  .seg { display: flex; background: #eef1ef; border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: none; padding: 7px 18px; border-radius: 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .seg button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .more { position: relative; }
+  .iconbtn { width: 38px; height: 38px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 20px; cursor: pointer; line-height: 1; color: var(--ink); }
+  .iconbtn.on { border-color: var(--brand); color: var(--brand); }
+  .menu { display: none; position: absolute; right: 0; top: 44px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.1); padding: 6px; min-width: 200px; z-index: 20; }
+  .menu.open { display: block; }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 10px 12px; border-radius: 6px; font: inherit; cursor: pointer; color: var(--ink); }
+  .menu button:hover, .menu button.on { background: var(--brand-soft); color: var(--brand); }
+  @media (max-width: 720px) { .seg { order: 3; width: 100%; } .seg button { flex: 1; } .who { display: none; } }
+  .step-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .step-h h3 { margin: 0; }
+  .num { width: 24px; height: 24px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
+  .ac { position: relative; }
+  .ac-list { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.12); z-index: 15; max-height: 340px; overflow: auto; }
+  .ac-h { padding: 8px 12px; font-size: 11px; font-weight: 700; color: var(--muted); background: #f3f6f4; letter-spacing: .04em; text-transform: uppercase; }
+  .ac-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; border-top: 1px solid #f0f2f1; }
+  .ac-item.hi, .ac-item:hover { background: var(--brand-soft); }
+  .ac-item .sub { color: var(--muted); font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer; min-width: 64px; color: var(--ink); }
+  .chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .chip:disabled { opacity: .35; cursor: not-allowed; }
+  .editor { border: 1.5px solid var(--brand); border-radius: 12px; padding: 16px; margin: 4px 0 14px; background: #fcfefd; }
+  .ed-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .ed-title { font-size: 19px; font-weight: 700; }
+  .ed-sum { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .field { margin-top: 16px; }
+  .med { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fff; }
+  .med-name { font-weight: 700; font-size: 15px; }
+  .cs { background: var(--warn-soft); color: var(--warn); }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 20px 60px; }
+  section.tab { display: none; }
+  section.tab.on { display: block; }
+  h2 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; max-width: 720px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .card h3 { margin: 0 0 12px; font-size: 15px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .cols { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .03em; }
+  input, select, textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; color: var(--ink); }
+  textarea { font-family: var(--mono); font-size: 12px; min-height: 80px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .check input { width: auto; }
+  button.btn { background: var(--brand); color: var(--brand-ink); border: none; border-radius: 8px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.btn:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+  button.danger { background: #fff; color: var(--bad); border: 1px solid var(--bad); }
+  button.small { padding: 5px 10px; font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .mt { margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .mono { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .p-good { background: var(--brand-soft); color: var(--good); }
+  .p-warn { background: var(--warn-soft); color: var(--warn); }
+  .p-bad { background: var(--bad-soft); color: var(--bad); }
+  .p-mute { background: #eef0ef; color: var(--muted); }
+  .msg { border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: 14px; display: none; }
+  .msg.show { display: block; }
+  .msg.ok { background: var(--brand-soft); color: var(--good); }
+  .msg.err { background: var(--bad-soft); color: var(--bad); }
+  .msg.info { background: #eef3f8; color: #1d4a72; }
+  .rx { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; background: #fff; }
+  .rx-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .rx-title { font-weight: 700; font-size: 16px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .stats { display: flex; gap: 18px; flex-wrap: wrap; margin: 10px 0; font-size: 13px; }
+  .stats b { display: block; font-size: 18px; color: var(--ink); }
+  .bar-q { height: 6px; background: #eef0ef; border-radius: 3px; overflow: hidden; margin: 6px 0 10px; }
+  .bar-q i { display: block; height: 100%; background: var(--brand); }
+  .qrbox { text-align: center; padding: 10px; }
+  .qrbox svg { max-width: 360px; width: 100%; height: auto; }
+  .timer { font-weight: 700; font-size: 18px; }
+  .verify { display: grid; gap: 8px; margin: 12px 0; }
+  .verify div { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #fff; flex: none; }
+  .dot.y { background: var(--good); } .dot.n { background: var(--bad); } .dot.w { background: var(--warn); }
+  #reader { max-width: 360px; }
+  .hint { font-size: 13px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
+  .doc { background: #fafbfa; border: 1px dashed var(--line); border-radius: 8px; padding: 10px; font-size: 14px; }
+  .doc dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .doc dd { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<header id="nav">
+  <div class="bar">
+    <div class="logo"><span class="mark">Rx</span> OpenScript</div>
+    <div class="seg">
+      <button data-tab="doctor" class="on">Doctor</button>
+      <button data-tab="pharmacy">Pharmacy</button>
+      <button data-tab="patient">Patient</button>
+    </div>
+    <div class="right">
+      <div class="who" id="who">Not connected</div>
+      <button class="btn small" id="connectBtn">Connect wallet</button>
+      <div class="more">
+        <button class="iconbtn" id="moreBtn" aria-label="More options" title="More">&#8943;</button>
+        <div class="menu" id="moreMenu">
+          <button data-tab="admin">Admin (regulator)</button>
+          <button data-tab="audit">Public audit</button>
+          <button data-tab="settings">Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- PATIENT -->
+  <section class="tab" id="tab-patient">
+    <h2>My prescriptions</h2>
+    <p class="lead">Your prescriptions live in your wallet, not at a pharmacy. Show a pickup QR at any registered pharmacy, in any state.</p>
+    <div class="card">
+      <h3>Add a prescription from your doctor</h3>
+      <div class="row">
+        <input id="importText" placeholder="Paste the prescription code your doctor shared" style="flex:1;min-width:220px">
+        <button class="btn ghost" id="importBtn">Add</button>
+      </div>
+      <div class="hint mt">If your doctor sent you a link, just open it and the prescription is added automatically.</div>
+      <div class="msg" id="importMsg"></div>
+    </div>
+    <div id="patientList"><div class="empty">Connect your wallet to see your prescriptions.</div></div>
+  </section>
+
+  <!-- DOCTOR -->
+  <section class="tab on" id="tab-doctor">
+    <h2>Write a prescription</h2>
+    <p class="lead">The clinical details go to the patient. Only a fingerprint (hash), quantities and refill rules go on-chain.</p>
+
+    <div class="card">
+      <div class="step-h"><span class="num">1</span><h3>Patient</h3></div>
+      <div class="grid">
+        <div><label>Patient name</label><input id="dPatientName" placeholder="Jane Doe" autocomplete="off"></div>
+        <div><label>Date of birth</label><input id="dDob" type="date"></div>
+      </div>
+      <div class="mt"><label>Patient wallet</label><input id="dPatient" placeholder="0x..." autocomplete="off"></div>
+      <div class="hint mt">The prescription is issued to this wallet. Only the patient (or a caregiver they authorize) can pick it up.</div>
+    </div>
+
+    <div class="card">
+      <div class="step-h"><span class="num">2</span><h3>Medications</h3></div>
+      <div id="medList"></div>
+      <div id="medEditor"></div>
+      <button class="btn ghost" id="addMedBtn">+ Add medication</button>
+    </div>
+
+    <div class="card">
+      <div class="step-h"><span class="num">3</span><h3>Sign and issue</h3></div>
+      <div class="grid">
+        <div><label>Your 6-character code</label><input id="dCode" maxlength="6" placeholder="••••••" autocomplete="off" style="text-transform:uppercase"></div>
+        <div style="align-self:end"><label class="check"><input type="checkbox" id="dDemo"> Demo mode: next refill unlocks after 2 minutes</label></div>
+      </div>
+      <div class="row mt"><button class="btn" id="issueBtn">Sign and issue</button><span class="hint" id="issueHint"></span></div>
+      <div class="hint mt">Each medication becomes its own on-chain prescription, so your wallet asks for one confirmation per medication.</div>
+      <div class="msg" id="issueMsg"></div>
+      <div id="issueResult"></div>
+    </div>
+
+    <div class="card">
+      <h3>Prescriptions I issued</h3>
+      <div id="doctorList"><div class="empty">Connect your wallet.</div></div>
+    </div>
+  </section>
+
+  <!-- PHARMACY -->
+  <section class="tab" id="tab-pharmacy">
+    <h2>Dispense</h2>
+    <p class="lead">Scan the patient's pickup QR. The page checks that the prescription is authentic, unchanged, signed by the patient, and still has units available. Dispensing updates the balance for every pharmacy at once.</p>
+    <div class="cols">
+      <div class="card">
+        <h3>1. Read the pickup QR</h3>
+        <div class="row">
+          <button class="btn ghost small" id="scanBtn">Use camera</button>
+          <label class="btn ghost small" style="text-transform:none;letter-spacing:0;font-size:13px;margin:0;color:var(--brand);border:1px solid var(--brand);background:#fff;padding:5px 10px;border-radius:8px;cursor:pointer">Upload QR image<input type="file" id="scanFile" accept="image/*" style="display:none"></label>
+        </div>
+        <div id="reader" class="mt"></div>
+        <div class="mt"><label>Or paste the pickup code</label><textarea id="pickupText" placeholder="Pickup code"></textarea></div>
+        <div class="row mt"><button class="btn" id="readPickupBtn">Check</button></div>
+      </div>
+      <div class="card">
+        <h3>2. Verify and dispense</h3>
+        <div id="pharmResult"><div class="empty">Waiting for a pickup QR.</div></div>
+        <div class="msg" id="pharmMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section class="tab" id="tab-admin">
+    <h2>Regulator console</h2>
+    <p class="lead">Only the admin wallet (the regulator, e.g. a state board) can register, suspend or reactivate doctors and pharmacies. Suspending a doctor instantly stops all of their prescriptions.</p>
+    <div class="card"><div class="meta">Admin wallet: <span class="mono" id="adminAddr">-</span></div></div>
+    <div class="cols">
+      <div class="card">
+        <h3>Register or update a doctor</h3>
+        <div><label>Wallet</label><input id="aDocAddr" placeholder="0x..."></div>
+        <div class="mt"><label>Name</label><input id="aDocName" list="groupNames"></div>
+        <datalist id="groupNames">
+          <option value="Fernando Coelho"><option value="Igor Tavares Girsas"><option value="Marina Correa Arantes"><option value="Mendel Schwarz"><option value="Paula Lopes Zoza Guiro Pacheco">
+        </datalist>
+        <div class="grid mt">
+          <div><label>License state</label><input id="aDocState" value="NY" maxlength="2"></div>
+          <div><label>6-character code</label><input id="aDocCode" maxlength="6" autocomplete="off" style="text-transform:uppercase"></div>
+        </div>
+        <div class="hint mt">The code is hashed together with the wallet in your browser. Only the hash goes on-chain.</div>
+        <div class="row mt"><button class="btn" id="addDocBtn">Save doctor</button></div>
+        <div class="msg" id="docMsg"></div>
+      </div>
+      <div class="card">
+        <h3>Register or update a pharmacy</h3>
+        <div><label>Wallet</label><input id="aPhAddr" placeholder="0x..."></div>
+        <div class="mt"><label>Name</label><input id="aPhName" placeholder="Pharmacy NY"></div>
+        <div class="mt"><label>State</label><input id="aPhState" value="NY" maxlength="2"></div>
+        <div class="row mt"><button class="btn" id="addPhBtn">Save pharmacy</button></div>
+        <div class="msg" id="phMsg"></div>
+      </div>
+    </div>
+    <div class="card"><h3>Doctors</h3><div id="docTable"></div></div>
+    <div class="card"><h3>Pharmacies</h3><div id="phTable"></div></div>
+  </section>
+
+  <!-- AUDIT -->
+  <section class="tab" id="tab-audit">
+    <h2>Public audit</h2>
+    <p class="lead">Anyone can check the state of a prescription, with no wallet. No clinical details are on-chain, only status, quantities and who signed.</p>
+    <div class="card">
+      <div class="row"><input id="auditId" type="number" min="1" placeholder="Prescription #" style="max-width:200px"><button class="btn" id="auditBtn">Look up</button></div>
+      <div id="auditOut" class="mt"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="tab" id="tab-settings">
+    <h2>Settings</h2>
+    <div class="card">
+      <label>Contract address (Arbitrum One)</label>
+      <div class="row"><input id="contractInput" placeholder="0x..." style="flex:1"><button class="btn" id="saveContract">Save</button></div>
+      <div class="hint mt">Paste the address Remix shows after deploying. You can also share the page as <span class="mono">?contract=0x...</span></div>
+      <div class="msg" id="setMsg"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const { ethers } = window;
+
+// ---------------- config ----------------
+const DEFAULT_CONTRACT = "0xa360A13f94eB27979d48575898964Df2fD2E7d93"; // OpenScript on Arbitrum One
+const CHAIN = {
+  chainId: "0xa4b1", chainName: "Arbitrum One",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: ["https://arb1.arbitrum.io/rpc"],
+  blockExplorerUrls: ["https://arbiscan.io"],
+};
+const EXPLORER = "https://arbiscan.io";
+const PICKUP_TTL = 300; // seconds a pickup QR stays valid
+
+const ABI = ["event DelegateSet(uint256 indexed id, address indexed delegate, bool allowed)","event Dispensed(uint256 indexed id, address indexed pharmacy, address pickedUpBy, uint32 qty, uint32 remainingQty)","event Flagged(uint256 indexed id, address indexed pharmacy, uint8 reasonCode)","event PrescriptionIssued(uint256 indexed id, address indexed doctor, address indexed patient, bytes32 contentHash, bool controlled, uint256 replaces)","event Revoked(uint256 indexed id, address indexed by)","function admin() view returns (address)","function availableNow(uint256 id) view returns (uint32)","function checkDispensable(uint256 id, uint32 qty) view returns (string)","function delegates(uint256, address) view returns (bool)","function dispense(uint256 id, uint32 qty, uint64 deadline, bytes32 nonce, bytes signature)","function doctors(address) view returns (bool registered, bool active, bytes32 codeHash, string name, string licenseState)","function flag(uint256 id, uint8 reasonCode)","function getDoctors() view returns (address[])","function getPharmacies() view returns (address[])","function getPrescription(uint256 id) view returns ((address doctor, address patient, bytes32 contentHash, bool controlled, uint8 status, uint32 totalQty, uint32 remainingQty, uint32 qtyPerPeriod, uint32 periodSeconds, uint64 issuedAt, uint64 expiresAt, uint64 periodStart, uint32 dispensedInPeriod, uint256 replaces, uint8 flagCount))","function issue(address patient, bytes32 contentHash, bool controlled, uint32 totalQty, uint32 qtyPerPeriod, uint32 periodSeconds, uint64 validForSeconds, uint256 replacesId, string code) returns (uint256 id)","function nextId() view returns (uint256)","function nextRefillAt(uint256 id) view returns (uint64)","function pharmacies(address) view returns (bool registered, bool active, string name, string state)","function pickupMessageHash(uint256 id, uint64 deadline, bytes32 nonce) view returns (bytes32)","function prescriptionsOfDoctor(address doctor) view returns (uint256[])","function prescriptionsOfPatient(address patient) view returns (uint256[])","function revoke(uint256 id)","function setDelegate(uint256 id, address delegate, bool allowed)","function setDoctor(address doctor, string name, string licenseState, bytes32 codeHash, bool active)","function setDoctorActive(address doctor, bool active)","function setPharmacy(address pharmacy, string name, string state, bool active)"];
+const STATUS = ["None", "Active", "Revoked", "Completed"];
+const FLAG_REASONS = { 1: "Suspected forgery", 2: "Suspicious pattern", 3: "Dosing concern", 4: "Other" };
+
+// ---------------- state ----------------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+let contractAddr = new URLSearchParams(location.search).get("contract") || store.get("os.contract", "") || DEFAULT_CONTRACT;
+let readProvider = new ethers.JsonRpcProvider(CHAIN.rpcUrls[0], 42161, { staticNetwork: true });
+let browserProvider = null, signer = null, me = null;
+let currentPickup = null;
+let qrTimer = null;
+
+const $ = (id) => document.getElementById(id);
+const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "-";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDate = (ts) => ts ? new Date(Number(ts) * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "-";
+const fmtPeriod = (s) => { s = Number(s); if (!s) return "no timing limit"; if (s % 86400 === 0) return `${s / 86400} day${s === 86400 ? "" : "s"}`; if (s % 60 === 0) return `${s / 60} min`; return `${s} s`; };
+function show(id, text, kind = "info") { const el = $(id); el.className = `msg show ${kind}`; el.textContent = text; }
+function hide(id) { $(id).className = "msg"; }
+function errText(e) {
+  return e?.reason || e?.info?.error?.message || e?.error?.message || e?.shortMessage || e?.message || String(e);
+}
+function link(hash, label) { return `<a href="${EXPLORER}/tx/${hash}" target="_blank" rel="noopener">${label || "view transaction"}</a>`; }
+
+// base64url for unicode JSON
+function enc(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = ""; bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function dec(str) {
+  str = str.trim().replace(/-/g, "+").replace(/_/g, "/");
+  while (str.length % 4) str += "=";
+  const bin = atob(str);
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+}
+// the exact string that gets hashed; keys in fixed order
+function canonicalDoc(d) {
+  if (d.v === 2) return JSON.stringify({ v: 2, patientName: d.patientName, dob: d.dob, drug: d.drug, brand: d.brand, form: d.form, strength: d.strength, qty: d.qty, daysSupply: d.daysSupply, refills: d.refills, schedule: d.schedule, directions: d.directions, prescriber: d.prescriber, issued: d.issued, salt: d.salt });
+  return JSON.stringify({ v: 1, patientName: d.patientName, drug: d.drug, strength: d.strength, directions: d.directions, prescriber: d.prescriber, issued: d.issued, salt: d.salt });
+}
+const rxName = (d) => d ? `${d.drug} ${d.strength}`.trim() : "";
+const rxSub = (d) => d && d.v === 2 ? [d.brand && `(${d.brand})`, d.form, `${d.qty} per fill`, `${d.refills} refill${d.refills === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "";
+const docHash = (d) => ethers.keccak256(ethers.toUtf8Bytes(canonicalDoc(d)));
+
+function contract(withSigner = false) {
+  if (!contractAddr) throw new Error("Set the contract address in Settings first.");
+  return new ethers.Contract(contractAddr, ABI, withSigner ? signer : readProvider);
+}
+function qrSvg(text) {
+  const qr = qrcode(0, "L"); qr.addData(text); qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+}
+function localDocs() { return store.get(`os.docs.${(contractAddr || "").toLowerCase()}`, {}); }
+function saveDoc(id, doc) { const all = localDocs(); all[id] = doc; store.set(`os.docs.${contractAddr.toLowerCase()}`, all); }
+
+// ---------------- tabs ----------------
+let currentTab = "doctor";
+function goTab(t) {
+  currentTab = t;
+  document.querySelectorAll("#nav [data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === t));
+  $("moreBtn").classList.toggle("on", ["admin", "audit", "settings"].includes(t));
+  $("moreMenu").classList.remove("open");
+  document.querySelectorAll("section.tab").forEach((s) => s.classList.toggle("on", s.id === "tab-" + t));
+  window.scrollTo(0, 0);
+  refreshTab(t);
+}
+$("nav").addEventListener("click", (e) => {
+  if (e.target.closest("#moreBtn")) { $("moreMenu").classList.toggle("open"); return; }
+  const b = e.target.closest("button[data-tab]"); if (b) goTab(b.dataset.tab);
+});
+document.addEventListener("click", (e) => { if (!e.target.closest(".more")) $("moreMenu").classList.remove("open"); });
+function activeTab() { return currentTab; }
+function refreshTab(t) {
+  if (t === "patient") renderPatient();
+  if (t === "doctor") renderDoctorList();
+  if (t === "admin") renderAdmin();
+}
+
+// ---------------- wallet ----------------
+// Injected wallet (MetaMask extension or MetaMask in-app browser) first.
+// Otherwise (e.g. Chrome or Safari on a phone) fall back to the MetaMask SDK,
+// which opens the MetaMask app for each approval and returns to this page.
+let eth = window.ethereum || null, mmsdk = null;
+function watch(p) {
+  p.on?.("accountsChanged", () => { if (me) connect(); });
+  p.on?.("chainChanged", () => location.reload());
+}
+async function getEth() {
+  if (window.ethereum) return window.ethereum;
+  if (eth) return eth;
+  if (!window.MetaMaskSDK) throw new Error("Could not load MetaMask. Check your connection and reload.");
+  mmsdk = new window.MetaMaskSDK({
+    dappMetadata: { name: "OpenScript", url: location.origin },
+    checkInstallationImmediately: false,
+    useDeeplink: true,
+    readonlyRPCMap: { [CHAIN.chainId]: CHAIN.rpcUrls[0] },
+  });
+  await mmsdk.init();
+  eth = mmsdk.getProvider();
+  watch(eth);
+  return eth;
+}
+async function connect() {
+  try {
+    const p = await getEth();
+    if (mmsdk) await mmsdk.connect(); else await p.request({ method: "eth_requestAccounts" });
+    try {
+      await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN.chainId }] });
+    } catch (e) {
+      if (e.code === 4902 || /Unrecognized chain/i.test(e.message || "")) {
+        await p.request({ method: "wallet_addEthereumChain", params: [CHAIN] });
+      } else throw e;
+    }
+    browserProvider = new ethers.BrowserProvider(p);
+    signer = await browserProvider.getSigner();
+    me = await signer.getAddress();
+    $("connectBtn").textContent = "Switch account";
+    await renderWho();
+    refreshTab(activeTab());
+  } catch (e) { alert(errText(e)); }
+}
+$("connectBtn").onclick = connect;
+if (window.ethereum) watch(window.ethereum);
+
+async function roleOf(addr) {
+  const c = contract();
+  const [admin, doc, ph] = await Promise.all([c.admin(), c.doctors(addr), c.pharmacies(addr)]);
+  const roles = [];
+  if (admin.toLowerCase() === addr.toLowerCase()) roles.push("Admin");
+  if (doc.registered) roles.push(`Doctor: ${doc.name}${doc.active ? "" : " (suspended)"}`);
+  if (ph.registered) roles.push(`Pharmacy: ${ph.name}${ph.active ? "" : " (suspended)"}`);
+  return roles;
+}
+async function renderWho() {
+  if (!me) { $("who").textContent = "Not connected"; return; }
+  let roles = [];
+  try { roles = await roleOf(me); } catch {}
+  $("who").innerHTML = `<b class="mono">${short(me)}</b><br>${esc(roles.join(" · ") || "Patient")}`;
+}
+
+// ---------------- prescription card helpers ----------------
+async function loadRx(id) {
+  const c = contract();
+  const [rx, avail, next] = await Promise.all([c.getPrescription(id), c.availableNow(id), c.nextRefillAt(id)]);
+  const doc = await c.doctors(rx.doctor);
+  return { id: Number(id), rx, avail: Number(avail), next: Number(next), doctor: doc };
+}
+function statusPill(r) {
+  const s = Number(r.rx.status);
+  const now = Date.now() / 1000;
+  if (s === 1 && !r.doctor.active) return `<span class="pill p-bad">Doctor suspended</span>`;
+  if (s === 1 && now > Number(r.rx.expiresAt)) return `<span class="pill p-bad">Expired</span>`;
+  if (s === 1) return `<span class="pill p-good">Active</span>`;
+  if (s === 2) return `<span class="pill p-bad">Revoked</span>`;
+  if (s === 3) return `<span class="pill p-mute">Completed</span>`;
+  return `<span class="pill p-mute">Unknown</span>`;
+}
+function rxStats(r) {
+  const used = Number(r.rx.totalQty) - Number(r.rx.remainingQty);
+  const pct = Number(r.rx.totalQty) ? Math.round((used / Number(r.rx.totalQty)) * 100) : 0;
+  const nextTxt = r.avail > 0 ? "now" : r.next ? fmtDate(r.next) : "-";
+  return `
+    <div class="stats">
+      <div><b>${r.rx.remainingQty} / ${r.rx.totalQty}</b>remaining</div>
+      <div><b>${r.avail}</b>available now</div>
+      <div><b>${r.rx.qtyPerPeriod}</b>per ${fmtPeriod(r.rx.periodSeconds)}</div>
+      <div><b>${esc(nextTxt)}</b>next pickup</div>
+    </div>
+    <div class="bar-q"><i style="width:${pct}%"></i></div>
+    <div class="meta">Prescribed by ${esc(r.doctor.name)} (${esc(r.doctor.licenseState)}) · Issued ${fmtDate(r.rx.issuedAt)} · Expires ${fmtDate(r.rx.expiresAt)}${r.rx.controlled ? " · Controlled" : ""}${Number(r.rx.replaces) ? ` · Replaces #${r.rx.replaces}` : ""}${Number(r.rx.flagCount) ? ` · <span class="pill p-warn">${r.rx.flagCount} pharmacist flag(s)</span>` : ""}</div>`;
+}
+function docBlock(doc) {
+  if (!doc) return `<div class="doc">Prescription details not on this device. Ask your doctor for the prescription code.</div>`;
+  const med = doc.v === 2 ? `${doc.drug}${doc.brand ? ` (${doc.brand})` : ""} ${doc.strength} · ${doc.form}` : `${doc.drug} ${doc.strength}`;
+  const qty = doc.v === 2 ? `<dt>Quantity</dt><dd>${esc(doc.qty)} per fill · ${esc(doc.refills)} refill(s) · ${esc(doc.daysSupply)}-day supply${doc.schedule ? ` · Schedule ${esc(doc.schedule)}` : ""}</dd>` : "";
+  return `<dl class="doc"><dt>Patient</dt><dd>${esc(doc.patientName)}${doc.dob ? ` · DOB ${esc(doc.dob)}` : ""}</dd><dt>Medication</dt><dd>${esc(med)}</dd>${qty}<dt>Directions</dt><dd>${esc(doc.directions)}</dd><dt>Prescriber</dt><dd>${esc(doc.prescriber)}</dd></dl>`;
+}
+
+// ---------------- PATIENT ----------------
+function importCode(code, msgId = "importMsg") {
+  try {
+    let raw = code.trim();
+    const m = raw.match(/[#&?]rx=([A-Za-z0-9_-]+)/); if (m) raw = m[1];
+    const p = dec(raw);
+    const items = Array.isArray(p.rx) ? p.rx : (p.id && p.doc ? [{ id: p.id, doc: p.doc }] : []);
+    if (!items.length) throw new Error("Not a prescription code");
+    if (p.c && contractAddr && p.c.toLowerCase() !== contractAddr.toLowerCase()) throw new Error("This prescription belongs to a different contract");
+    if (p.c && !contractAddr) { contractAddr = p.c; store.set("os.contract", p.c); }
+    items.forEach((it) => saveDoc(it.id, it.doc));
+    if (msgId) show(msgId, items.length === 1 ? `Prescription #${items[0].id} added to this device.` : `${items.length} prescriptions added to this device.`, "ok");
+    return p;
+  } catch (e) { if (msgId) show(msgId, "Could not read that code: " + errText(e), "err"); return null; }
+}
+$("importBtn").onclick = () => { if (importCode($("importText").value)) { $("importText").value = ""; renderPatient(); } };
+
+async function renderPatient() {
+  const el = $("patientList");
+  if (!contractAddr) { el.innerHTML = `<div class="empty">Set the contract address in Settings.</div>`; return; }
+  const docs = localDocs();
+  let ids = new Set(Object.keys(docs).map(Number));
+  try { if (me) (await contract().prescriptionsOfPatient(me)).forEach((i) => ids.add(Number(i))); }
+  catch (e) { el.innerHTML = `<div class="msg show err">${esc(errText(e))}</div>`; return; }
+  if (!ids.size) { el.innerHTML = `<div class="empty">${me ? "No prescriptions yet." : "Connect your wallet to see your prescriptions."}</div>`; return; }
+  el.innerHTML = `<div class="empty">Loading…</div>`;
+  if (!me) { el.innerHTML = `<div class="empty">Connect your wallet to see your prescriptions.</div>`; return; }
+  const list = [];
+  for (const id of [...ids].sort((a, b) => b - a)) {
+    try {
+      const r = await loadRx(id);
+      // Only the patient or a caregiver they authorized sees a prescription here.
+      // Prescriptions a doctor issued from this same browser stay on the Doctor tab.
+      const mine = r.rx.patient.toLowerCase() === me.toLowerCase();
+      if (mine || (await contract().delegates(id, me))) list.push(r);
+    } catch {}
+  }
+  if (!list.length) { el.innerHTML = `<div class="empty">No prescriptions yet.</div>`; return; }
+  el.innerHTML = list.map((r) => {
+    const doc = docs[r.id];
+    const isPatient = me && r.rx.patient.toLowerCase() === me.toLowerCase();
+    const title = doc ? esc(rxName(doc)) : `Prescription #${r.id}`;
+    const tampered = doc && docHash(doc) !== r.rx.contentHash;
+    return `<div class="rx" id="rx-${r.id}">
+      <div class="rx-head"><div><div class="rx-title">${title}</div><div class="meta">#${r.id}${isPatient ? "" : " · you are not the patient on this one (caregiver view)"}</div></div><div>${statusPill(r)}</div></div>
+      ${tampered ? `<div class="msg show err">The details on this device do not match the on-chain fingerprint.</div>` : ""}
+      ${rxStats(r)}
+      <div class="mt">${docBlock(doc)}</div>
+      <div class="row mt">
+        <button class="btn" onclick="makePickup(${r.id})" ${!doc || r.avail === 0 ? "disabled" : ""}>Show pickup QR</button>
+        ${isPatient ? `<button class="btn ghost" onclick="toggleDelegate(${r.id})">Caregiver access</button>` : ""}
+      </div>
+      <div id="pickup-${r.id}"></div>
+      <div id="deleg-${r.id}"></div>
+    </div>`;
+  }).join("");
+}
+
+async function makePickup(id) {
+  if (!signer) return connect();
+  const doc = localDocs()[id];
+  const box = $("pickup-" + id);
+  try {
+    const deadline = Math.floor(Date.now() / 1000) + PICKUP_TTL;
+    const nonce = ethers.hexlify(ethers.randomBytes(32));
+    const h = await contract().pickupMessageHash(id, deadline, nonce);
+    const sig = await signer.signMessage(ethers.getBytes(h)); // gas-free signature
+    const payload = enc({ id, d: deadline, n: nonce, s: sig, doc });
+    clearInterval(qrTimer);
+    box.innerHTML = `<div class="card mt qrbox">
+      <div class="meta">Show this to the pharmacist. It works once and expires in</div>
+      <div class="timer" id="t-${id}"></div>
+      ${qrSvg(payload)}
+      <details class="mt" style="text-align:left"><summary class="hint">Copy as text</summary><textarea readonly onclick="this.select()">${payload}</textarea></details>
+    </div>`;
+    const tick = () => {
+      const left = deadline - Math.floor(Date.now() / 1000);
+      const t = $("t-" + id); if (!t) return clearInterval(qrTimer);
+      if (left <= 0) { t.textContent = "expired"; clearInterval(qrTimer); return; }
+      t.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    };
+    tick(); qrTimer = setInterval(tick, 1000);
+  } catch (e) { box.innerHTML = `<div class="msg show err">${esc(errText(e))}</div>`; }
+}
+
+function toggleDelegate(id) {
+  const box = $("deleg-" + id);
+  if (box.innerHTML) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="card mt"><h3>Caregiver access</h3>
+    <div class="hint">Let someone else pick up for you. They also need the prescription code below on their phone.</div>
+    <div class="row mt"><input id="dg-${id}" placeholder="Caregiver wallet 0x..." style="flex:1;min-width:200px">
+      <button class="btn small" onclick="setDelegate(${id}, true)">Allow</button>
+      <button class="btn small danger" onclick="setDelegate(${id}, false)">Remove</button></div>
+    <div class="mt"><label>Prescription code to share with the caregiver</label><textarea readonly onclick="this.select()">${enc({ c: contractAddr, id, doc: localDocs()[id] })}</textarea></div>
+    <div class="msg" id="dgm-${id}"></div></div>`;
+}
+async function setDelegate(id, allowed) {
+  try {
+    const a = ethers.getAddress($("dg-" + id).value.trim());
+    show("dgm-" + id, "Confirm in your wallet…");
+    const tx = await contract(true).setDelegate(id, a, allowed);
+    await tx.wait();
+    $("dgm-" + id).className = "msg show ok";
+    $("dgm-" + id).innerHTML = `${allowed ? "Caregiver allowed" : "Caregiver removed"}. ${link(tx.hash)}`;
+  } catch (e) { show("dgm-" + id, errText(e), "err"); }
+}
+
+// ---------------- DOCTOR ----------------
+// Common US outpatient medications. s = DEA schedule (null if not controlled).
+// forms: { "Form name": ["strength", ...] }
+const CATALOG = [
+  { g: "Atorvastatin", b: "Lipitor", f: { Tablet: ["10 mg", "20 mg", "40 mg", "80 mg"] } },
+  { g: "Rosuvastatin", b: "Crestor", f: { Tablet: ["5 mg", "10 mg", "20 mg", "40 mg"] } },
+  { g: "Simvastatin", b: "Zocor", f: { Tablet: ["5 mg", "10 mg", "20 mg", "40 mg", "80 mg"] } },
+  { g: "Lisinopril", b: "Zestril", f: { Tablet: ["2.5 mg", "5 mg", "10 mg", "20 mg", "30 mg", "40 mg"] } },
+  { g: "Losartan", b: "Cozaar", f: { Tablet: ["25 mg", "50 mg", "100 mg"] } },
+  { g: "Amlodipine", b: "Norvasc", f: { Tablet: ["2.5 mg", "5 mg", "10 mg"] } },
+  { g: "Metoprolol succinate ER", b: "Toprol XL", f: { "Tablet ER": ["25 mg", "50 mg", "100 mg", "200 mg"] } },
+  { g: "Metoprolol tartrate", b: "Lopressor", f: { Tablet: ["25 mg", "50 mg", "100 mg"] } },
+  { g: "Hydrochlorothiazide", b: "Microzide", f: { Tablet: ["12.5 mg", "25 mg", "50 mg"], Capsule: ["12.5 mg"] } },
+  { g: "Furosemide", b: "Lasix", f: { Tablet: ["20 mg", "40 mg", "80 mg"] } },
+  { g: "Spironolactone", b: "Aldactone", f: { Tablet: ["25 mg", "50 mg", "100 mg"] } },
+  { g: "Metformin", b: "Glucophage", f: { Tablet: ["500 mg", "850 mg", "1000 mg"], "Tablet ER": ["500 mg", "750 mg"] } },
+  { g: "Glipizide", b: "Glucotrol", f: { Tablet: ["5 mg", "10 mg"] } },
+  { g: "Semaglutide", b: "Ozempic", f: { Pen: ["0.25 mg or 0.5 mg dose", "1 mg dose", "2 mg dose"] } },
+  { g: "Levothyroxine", b: "Synthroid", f: { Tablet: ["25 mcg", "50 mcg", "75 mcg", "88 mcg", "100 mcg", "112 mcg", "125 mcg", "137 mcg", "150 mcg", "175 mcg", "200 mcg"] } },
+  { g: "Omeprazole", b: "Prilosec", f: { "Capsule DR": ["10 mg", "20 mg", "40 mg"] } },
+  { g: "Pantoprazole", b: "Protonix", f: { "Tablet DR": ["20 mg", "40 mg"] } },
+  { g: "Ondansetron", b: "Zofran", f: { Tablet: ["4 mg", "8 mg"], ODT: ["4 mg", "8 mg"] } },
+  { g: "Sertraline", b: "Zoloft", f: { Tablet: ["25 mg", "50 mg", "100 mg"] } },
+  { g: "Escitalopram", b: "Lexapro", f: { Tablet: ["5 mg", "10 mg", "20 mg"] } },
+  { g: "Citalopram", b: "Celexa", f: { Tablet: ["10 mg", "20 mg", "40 mg"] } },
+  { g: "Fluoxetine", b: "Prozac", f: { Capsule: ["10 mg", "20 mg", "40 mg"] } },
+  { g: "Bupropion XL", b: "Wellbutrin XL", f: { "Tablet ER": ["150 mg", "300 mg"] } },
+  { g: "Duloxetine", b: "Cymbalta", f: { "Capsule DR": ["20 mg", "30 mg", "60 mg"] } },
+  { g: "Venlafaxine ER", b: "Effexor XR", f: { "Capsule ER": ["37.5 mg", "75 mg", "150 mg"] } },
+  { g: "Trazodone", b: "Desyrel", f: { Tablet: ["50 mg", "100 mg", "150 mg"] } },
+  { g: "Buspirone", b: "Buspar", f: { Tablet: ["5 mg", "10 mg", "15 mg", "30 mg"] } },
+  { g: "Hydroxyzine HCl", b: "Atarax", f: { Tablet: ["10 mg", "25 mg", "50 mg"] } },
+  { g: "Quetiapine", b: "Seroquel", f: { Tablet: ["25 mg", "50 mg", "100 mg", "200 mg", "300 mg", "400 mg"] } },
+  { g: "Aripiprazole", b: "Abilify", f: { Tablet: ["2 mg", "5 mg", "10 mg", "15 mg", "20 mg", "30 mg"] } },
+  { g: "Lamotrigine", b: "Lamictal", f: { Tablet: ["25 mg", "100 mg", "150 mg", "200 mg"] } },
+  { g: "Gabapentin", b: "Neurontin", f: { Capsule: ["100 mg", "300 mg", "400 mg"], Tablet: ["600 mg", "800 mg"] } },
+  { g: "Montelukast", b: "Singulair", f: { Tablet: ["10 mg"], "Chewable tablet": ["4 mg", "5 mg"] } },
+  { g: "Albuterol HFA", b: "ProAir HFA", f: { Inhaler: ["90 mcg/actuation"] } },
+  { g: "Fluticasone propionate", b: "Flonase", f: { "Nasal spray": ["50 mcg/spray"] } },
+  { g: "Amoxicillin", b: "Amoxil", f: { Capsule: ["250 mg", "500 mg"], Tablet: ["875 mg"] } },
+  { g: "Amoxicillin / Clavulanate", b: "Augmentin", f: { Tablet: ["500 mg / 125 mg", "875 mg / 125 mg"] } },
+  { g: "Azithromycin", b: "Zithromax", f: { Tablet: ["250 mg", "500 mg"] } },
+  { g: "Doxycycline hyclate", b: "Vibramycin", f: { Capsule: ["100 mg"], Tablet: ["100 mg"] } },
+  { g: "Cephalexin", b: "Keflex", f: { Capsule: ["250 mg", "500 mg"] } },
+  { g: "Ciprofloxacin", b: "Cipro", f: { Tablet: ["250 mg", "500 mg", "750 mg"] } },
+  { g: "Valacyclovir", b: "Valtrex", f: { Tablet: ["500 mg", "1 g"] } },
+  { g: "Prednisone", b: "Deltasone", f: { Tablet: ["5 mg", "10 mg", "20 mg"] } },
+  { g: "Ibuprofen", b: "Motrin", f: { Tablet: ["400 mg", "600 mg", "800 mg"] } },
+  { g: "Meloxicam", b: "Mobic", f: { Tablet: ["7.5 mg", "15 mg"] } },
+  { g: "Cyclobenzaprine", b: "Flexeril", f: { Tablet: ["5 mg", "10 mg"] } },
+  { g: "Sildenafil", b: "Viagra", f: { Tablet: ["25 mg", "50 mg", "100 mg"] } },
+  { g: "Tadalafil", b: "Cialis", f: { Tablet: ["2.5 mg", "5 mg", "10 mg", "20 mg"] } },
+  { g: "Finasteride", b: "Propecia, Proscar", f: { Tablet: ["1 mg", "5 mg"] } },
+  { g: "Tamsulosin", b: "Flomax", f: { Capsule: ["0.4 mg"] } },
+  { g: "Warfarin", b: "Jantoven", f: { Tablet: ["1 mg", "2 mg", "2.5 mg", "3 mg", "4 mg", "5 mg", "6 mg", "7.5 mg", "10 mg"] } },
+  { g: "Apixaban", b: "Eliquis", f: { Tablet: ["2.5 mg", "5 mg"] } },
+  { g: "Clopidogrel", b: "Plavix", f: { Tablet: ["75 mg"] } },
+  // Controlled substances (DEA schedules)
+  { g: "Methylphenidate ER", b: "Concerta", s: "II", f: { "Tablet ER": ["18 mg", "27 mg", "36 mg", "54 mg"] } },
+  { g: "Amphetamine / Dextroamphetamine", b: "Adderall", s: "II", f: { Tablet: ["5 mg", "7.5 mg", "10 mg", "12.5 mg", "15 mg", "20 mg", "30 mg"] } },
+  { g: "Amphetamine / Dextroamphetamine ER", b: "Adderall XR", s: "II", f: { "Capsule ER": ["5 mg", "10 mg", "15 mg", "20 mg", "25 mg", "30 mg"] } },
+  { g: "Lisdexamfetamine", b: "Vyvanse", s: "II", f: { Capsule: ["10 mg", "20 mg", "30 mg", "40 mg", "50 mg", "60 mg", "70 mg"] } },
+  { g: "Oxycodone", b: "Roxicodone", s: "II", f: { Tablet: ["5 mg", "10 mg", "15 mg", "20 mg", "30 mg"] } },
+  { g: "Hydrocodone / Acetaminophen", b: "Norco", s: "II", f: { Tablet: ["5 mg / 325 mg", "7.5 mg / 325 mg", "10 mg / 325 mg"] } },
+  { g: "Buprenorphine / Naloxone", b: "Suboxone", s: "III", f: { "Sublingual film": ["2 mg / 0.5 mg", "4 mg / 1 mg", "8 mg / 2 mg", "12 mg / 3 mg"] } },
+  { g: "Testosterone cypionate", b: "Depo-Testosterone", s: "III", f: { Vial: ["100 mg/mL", "200 mg/mL"] } },
+  { g: "Alprazolam", b: "Xanax", s: "IV", f: { Tablet: ["0.25 mg", "0.5 mg", "1 mg", "2 mg"] } },
+  { g: "Lorazepam", b: "Ativan", s: "IV", f: { Tablet: ["0.5 mg", "1 mg", "2 mg"] } },
+  { g: "Clonazepam", b: "Klonopin", s: "IV", f: { Tablet: ["0.5 mg", "1 mg", "2 mg"] } },
+  { g: "Diazepam", b: "Valium", s: "IV", f: { Tablet: ["2 mg", "5 mg", "10 mg"] } },
+  { g: "Zolpidem", b: "Ambien", s: "IV", f: { Tablet: ["5 mg", "10 mg"] } },
+  { g: "Tramadol", b: "Ultram", s: "IV", f: { Tablet: ["50 mg"] } },
+  { g: "Modafinil", b: "Provigil", s: "IV", f: { Tablet: ["100 mg", "200 mg"] } },
+  { g: "Pregabalin", b: "Lyrica", s: "V", f: { Capsule: ["25 mg", "50 mg", "75 mg", "100 mg", "150 mg", "200 mg", "225 mg", "300 mg"] } },
+];
+
+const DEVICE_FORMS = ["Inhaler", "Nasal spray", "Pen", "Vial"];
+const qtyOptions = (form) => (DEVICE_FORMS.includes(form) ? [1, 2, 3] : [30, 60, 90]);
+const unitWord = (form) => {
+  if (/capsule/i.test(form)) return "capsule";
+  if (/film/i.test(form)) return "film";
+  if (/odt/i.test(form)) return "tablet (dissolve on tongue)";
+  if (/chew/i.test(form)) return "tablet (chew)";
+  return "tablet";
+};
+function sigPresets(form) {
+  if (form === "Inhaler") return ["Inhale 2 puffs every 4 to 6 hours as needed for wheezing", "Inhale 2 puffs before exercise"];
+  if (form === "Nasal spray") return ["Use 1 spray in each nostril once daily", "Use 2 sprays in each nostril once daily"];
+  if (form === "Pen") return ["Inject subcutaneously once weekly"];
+  if (form === "Vial") return ["Inject intramuscularly every 2 weeks", "Inject intramuscularly once weekly"];
+  if (/film/i.test(form)) return ["Dissolve 1 film under the tongue once daily"];
+  const u = unitWord(form);
+  return [`Take 1 ${u} by mouth once daily`, `Take 1 ${u} by mouth twice daily`, `Take 1 ${u} by mouth at bedtime`, `Take 1 ${u} by mouth every 6 hours as needed`];
+}
+function refillOptions(schedule) {
+  if (schedule === "II") return [0];        // federal law: no refills on Schedule II
+  if (schedule) return [0, 1, 2, 3, 4, 5];  // Schedules III to V: at most 5 refills
+  return [0, 1, 2, 3, 5, 11];
+}
+const validDays = (schedule) => (schedule === "II" ? 90 : schedule ? 180 : 365);
+
+let meds = [];      // medications added to the current prescription
+let editing = null; // { idx, item, form, strength, qty, days, refills, directions, replaces }
+
+function medSummary(m) {
+  return [m.form, m.strength, `${m.qty} per fill`, `${m.days}-day supply`, `${m.refills} refill${m.refills === 1 ? "" : "s"}`].join(" · ");
+}
+function schedPill(sch) { return sch ? `<span class="pill cs">C-${sch}</span>` : ""; }
+
+function renderMeds() {
+  $("medList").innerHTML = meds.length
+    ? meds.map((m, i) => `<div class="med">
+        <div><div class="med-name">${esc(m.item.g)} ${esc(m.strength)} <span class="meta">${m.item.b ? "(" + esc(m.item.b) + ")" : ""}</span> ${schedPill(m.item.s)}</div>
+          <div class="meta">${esc(medSummary(m))}${m.replaces ? ` · replaces #${m.replaces}` : ""}</div>
+          <div class="meta">Sig: ${esc(m.directions)}</div></div>
+        <div class="row" style="flex-wrap:nowrap"><button class="btn small ghost" onclick="editMed(${i})">Edit</button><button class="btn small danger" onclick="removeMed(${i})">Remove</button></div>
+      </div>`).join("")
+    : (editing ? "" : `<div class="empty">No medications yet.</div>`);
+  $("addMedBtn").style.display = editing ? "none" : "";
+  $("issueBtn").textContent = meds.length > 1 ? `Sign and issue ${meds.length} prescriptions` : "Sign and issue";
+}
+function removeMed(i) { meds.splice(i, 1); renderMeds(); }
+function editMed(i) { editing = { ...meds[i], idx: i }; renderEditor(); renderMeds(); }
+
+$("addMedBtn").onclick = () => {
+  editing = { idx: -1, item: null };
+  renderEditor(); renderMeds();
+  setTimeout(() => $("medSearch")?.focus(), 0);
+};
+
+function searchCatalog(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return CATALOG.slice(0, 8);
+  const score = (d) => {
+    const g = d.g.toLowerCase(), b = (d.b || "").toLowerCase();
+    if (g.startsWith(q) || b.startsWith(q)) return 0;
+    if (g.includes(q) || b.includes(q)) return 1;
+    return 9;
+  };
+  return CATALOG.map((d) => [score(d), d]).filter(([sc]) => sc < 9).sort((a, b) => a[0] - b[0] || a[1].g.localeCompare(b[1].g)).map(([, d]) => d).slice(0, 10);
+}
+
+let acIndex = 0, acResults = [];
+function renderEditor() {
+  const box = $("medEditor");
+  if (!editing) { box.innerHTML = ""; return; }
+  if (!editing.item) {
+    box.innerHTML = `<div class="editor">
+      <label>Search medication</label>
+      <div class="ac"><input id="medSearch" placeholder="Start typing, e.g. atorvastatin, Lipitor, Adderall" autocomplete="off">
+        <div class="ac-list" id="acList"></div></div>
+      <div class="row mt"><button class="btn small ghost" onclick="cancelEdit()">Cancel</button></div>
+    </div>`;
+    const inp = $("medSearch");
+    const draw = () => {
+      acResults = searchCatalog(inp.value);
+      const custom = inp.value.trim();
+      $("acList").innerHTML = `<div class="ac-h">${inp.value.trim() ? `Medications (${acResults.length})` : "Common medications"}</div>` +
+        acResults.map((d, i) => `<div class="ac-item ${i === acIndex ? "hi" : ""}" data-i="${i}">
+          <div><div>${esc(d.g)} <span class="sub">(${esc(d.b)})</span></div><div class="sub">${esc(Object.keys(d.f).join(", "))}</div></div>${schedPill(d.s)}</div>`).join("") +
+        (custom && !acResults.length ? `<div class="ac-item" data-custom="1"><div>Use “${esc(custom)}” as a custom medication</div></div>` : "");
+    };
+    inp.oninput = () => { acIndex = 0; draw(); };
+    inp.onkeydown = (e) => {
+      if (e.key === "ArrowDown") { acIndex = Math.min(acIndex + 1, acResults.length - 1); draw(); e.preventDefault(); }
+      if (e.key === "ArrowUp") { acIndex = Math.max(acIndex - 1, 0); draw(); e.preventDefault(); }
+      if (e.key === "Enter") { if (acResults[acIndex]) pickDrug(acResults[acIndex]); else if (inp.value.trim()) pickDrug(customDrug(inp.value.trim())); e.preventDefault(); }
+      if (e.key === "Escape") cancelEdit();
+    };
+    $("acList").onmousedown = (e) => {
+      const it = e.target.closest(".ac-item"); if (!it) return;
+      e.preventDefault();
+      if (it.dataset.custom) pickDrug(customDrug(inp.value.trim())); else pickDrug(acResults[+it.dataset.i]);
+    };
+    acIndex = 0; draw();
+    return;
+  }
+  const d = editing.item;
+  const forms = Object.keys(d.f);
+  const strengths = d.custom ? [] : d.f[editing.form] || [];
+  const qopts = qtyOptions(editing.form);
+  const ropts = refillOptions(d.s);
+  const chip = (group, val, label, on, disabled) => `<button type="button" class="chip ${on ? "on" : ""}" ${disabled ? "disabled" : ""} onclick="setField('${group}', ${JSON.stringify(val).replace(/"/g, "&quot;")})">${esc(label)}</button>`;
+  const otherQty = !qopts.includes(editing.qty);
+  box.innerHTML = `<div class="editor">
+    <div class="ed-head">
+      <div><div class="ed-title">${esc(d.g)}${d.b ? ` <span class="meta" style="font-size:15px;font-weight:500">(${esc(d.b)})</span>` : ""} ${schedPill(d.s)}</div>
+        <div class="ed-sum">${esc(medSummary(editing))}</div></div>
+      <button class="btn small ghost" onclick="changeDrug()">Change medication</button>
+    </div>
+    ${d.s ? `<div class="msg show info">Controlled substance, Schedule ${d.s}. ${d.s === "II" ? "Federal law allows no refills on Schedule II, so a new prescription is needed for each fill." : "Federal law allows at most 5 refills within 6 months."}</div>` : ""}
+    ${d.custom ? `<div class="grid field"><div><label>Form</label><input id="cForm" value="${esc(editing.form)}" oninput="editing.form=this.value;updSum()"></div><div><label>Strength</label><input id="cStr" value="${esc(editing.strength)}" placeholder="e.g. 10 mg" oninput="editing.strength=this.value;updSum()"></div></div>
+      <div class="field"><label class="check"><input type="checkbox" ${d.s ? "checked" : ""} onchange="editing.item.s=this.checked?'IV':null;renderEditor()"> Controlled substance</label></div>` : `
+    <div class="field"><label>Form</label><div class="chips">${forms.map((f) => chip("form", f, f, f === editing.form)).join("")}</div></div>
+    <div class="field"><label>Strength</label><div class="chips">${strengths.map((x) => chip("strength", x, x, x === editing.strength)).join("")}</div></div>`}
+    <div class="field"><label>Quantity per fill</label><div class="chips">${qopts.map((q) => chip("qty", q, String(q), q === editing.qty)).join("")}
+      <button type="button" class="chip ${otherQty ? "on" : ""}" onclick="setField('qty', 'other')">Other</button>
+      ${otherQty ? `<input type="number" min="1" style="width:110px" value="${editing.qty}" oninput="editing.qty=Math.max(1,parseInt(this.value)||1);updSum()">` : ""}</div></div>
+    <div class="field"><label>Days supply</label><div class="chips">${[7, 30, 60, 90].map((x) => chip("days", x, `${x} days`, x === editing.days)).join("")}</div></div>
+    <div class="field"><label>Refills</label><div class="chips">${ropts.map((x) => chip("refills", x, String(x), x === editing.refills)).join("")}</div></div>
+    <div class="field"><label>Directions (sig)</label><input id="sigInput" value="${esc(editing.directions)}" oninput="editing.directions=this.value">
+      <div class="chips mt">${sigPresets(editing.form).map((t) => `<button type="button" class="chip" style="font-size:13px" onclick="editing.directions=${JSON.stringify(t).replace(/"/g, "&quot;")};$('sigInput').value=editing.directions">${esc(t)}</button>`).join("")}</div></div>
+    <details class="field"><summary class="hint">Replace an earlier prescription (dose change)</summary>
+      <div class="mt" style="max-width:240px"><label>Replaces prescription #</label><input type="number" min="0" value="${editing.replaces || ""}" oninput="editing.replaces=parseInt(this.value)||0"></div>
+      <div class="hint">The earlier prescription is revoked automatically when this one is issued.</div></details>
+    <div class="row mt"><button class="btn" onclick="saveMed()">${editing.idx >= 0 ? "Save changes" : "Add to prescription"}</button><button class="btn small ghost" onclick="cancelEdit()">Cancel</button></div>
+    <div class="msg" id="medMsg"></div>
+  </div>`;
+}
+function updSum() { const el = document.querySelector(".ed-sum"); if (el) el.textContent = medSummary(editing); }
+function customDrug(name) { return { g: name, b: "", f: {}, custom: true, s: null }; }
+function pickDrug(d) {
+  const form = d.custom ? "Tablet" : Object.keys(d.f)[0];
+  const strength = d.custom ? "" : d.f[form][Math.min(1, d.f[form].length - 1)];
+  editing = { idx: editing.idx, item: { ...d }, form, strength, qty: qtyOptions(form)[0], days: 30, refills: 0, directions: sigPresets(form)[0], replaces: 0 };
+  renderEditor(); renderMeds();
+}
+function setField(k, v) {
+  if (k === "qty" && v === "other") { editing.qty = qtyOptions(editing.form).includes(editing.qty) ? 45 : editing.qty; renderEditor(); return; }
+  editing[k] = v;
+  if (k === "form") {
+    const list = editing.item.f[v] || [];
+    if (!list.includes(editing.strength)) editing.strength = list[0] || "";
+    editing.qty = qtyOptions(v)[0];
+    editing.directions = sigPresets(v)[0];
+  }
+  renderEditor();
+}
+function changeDrug() { editing = { idx: editing.idx, item: null }; renderEditor(); renderMeds(); setTimeout(() => $("medSearch")?.focus(), 0); }
+function cancelEdit() { editing = null; renderEditor(); renderMeds(); }
+function saveMed() {
+  const m = editing;
+  if (!m.strength || !m.form) return show("medMsg", "Choose a form and a strength.", "err");
+  if (!m.directions.trim()) return show("medMsg", "Add directions for the patient.", "err");
+  const item = { item: m.item, form: m.form, strength: m.strength, qty: m.qty, days: m.days, refills: m.item.s === "II" ? 0 : m.refills, directions: m.directions.trim(), replaces: m.replaces || 0 };
+  if (m.idx >= 0) meds[m.idx] = item; else meds.push(item);
+  editing = null; renderEditor(); renderMeds();
+}
+
+$("issueBtn").onclick = async () => {
+  if (!signer) return connect();
+  hide("issueMsg"); $("issueResult").innerHTML = "";
+  const issued = [];
+  try {
+    if (editing) throw new Error("Finish or cancel the medication you are editing first.");
+    const meDoc = await contract().doctors(me);
+    if (!meDoc.active) throw new Error("This wallet is not an active doctor. Ask the admin to register it.");
+    const patientName = $("dPatientName").value.trim();
+    if (!patientName) throw new Error("Enter the patient's name.");
+    let patient;
+    try { patient = ethers.getAddress($("dPatient").value.trim()); } catch { throw new Error("Enter a valid patient wallet (0x...)."); }
+    if (!meds.length) throw new Error("Add at least one medication.");
+    const code = $("dCode").value.trim().toUpperCase();
+    if (code.length !== 6) throw new Error("Enter your 6-character code.");
+    const demo = $("dDemo").checked;
+    const c = contract(true);
+    const issuedDate = new Date().toLocaleDateString("en-CA");
+    for (let i = 0; i < meds.length; i++) {
+      const m = meds[i];
+      const doc = {
+        v: 2, patientName, dob: $("dDob").value || "", drug: m.item.g, brand: m.item.b || "", form: m.form, strength: m.strength,
+        qty: m.qty, daysSupply: m.days, refills: m.refills, schedule: m.item.s || "", directions: m.directions,
+        prescriber: meDoc.name, issued: issuedDate, salt: ethers.hexlify(ethers.randomBytes(16)),
+      };
+      const total = m.qty * (1 + m.refills);
+      const period = demo ? 120 : m.days * 86400;
+      show("issueMsg", `Confirm prescription ${i + 1} of ${meds.length} (${m.item.g} ${m.strength}) in your wallet…`);
+      const tx = await c.issue(patient, docHash(doc), !!m.item.s, total, m.qty, period, validDays(m.item.s) * 86400, m.replaces || 0, code);
+      show("issueMsg", `Waiting for the network (${i + 1} of ${meds.length})…`);
+      const rc = await tx.wait();
+      let id = null;
+      for (const log of rc.logs) { try { const p = c.interface.parseLog(log); if (p?.name === "PrescriptionIssued") id = Number(p.args.id); } catch {} }
+      saveDoc(id, doc);
+      issued.push({ id, doc, hash: tx.hash });
+    }
+    meds = []; renderMeds();
+    $("issueMsg").className = "msg show ok";
+    $("issueMsg").innerHTML = `${issued.length === 1 ? "Prescription" : issued.length + " prescriptions"} issued: ` + issued.map((x) => `#${x.id} (${link(x.hash, "tx")})`).join(", ");
+    $("dCode").value = "";
+  } catch (e) {
+    show("issueMsg", (issued.length ? `Issued ${issued.length} of ${meds.length} before stopping. ` : "") + errText(e), "err");
+    if (issued.length) { const done = new Set(issued.map((x) => x.doc.drug + x.doc.strength)); meds = meds.filter((m) => !done.has(m.item.g + m.strength)); renderMeds(); }
+  }
+  if (issued.length) {
+    const code64 = enc({ c: contractAddr, rx: issued.map((x) => ({ id: x.id, doc: x.doc })) });
+    const url = `${location.origin}${location.pathname}?contract=${contractAddr}#rx=${code64}`;
+    $("issueResult").innerHTML = `<div class="card mt"><h3>Send this to the patient</h3>
+      <div class="cols"><div class="qrbox">${qrSvg(url)}<div class="hint">The patient opens this in their wallet's browser</div></div>
+      <div><label>Link</label><textarea readonly onclick="this.select()">${esc(url)}</textarea>
+      <div class="hint mt">One link carries all ${issued.length} prescription(s). The clinical details never go on-chain, only their fingerprint.</div></div></div></div>`;
+    renderDoctorList();
+  }
+};
+
+
+async function renderDoctorList() {
+  const el = $("doctorList");
+  if (!me || !contractAddr) { el.innerHTML = `<div class="empty">Connect your wallet.</div>`; return; }
+  try {
+    const ids = (await contract().prescriptionsOfDoctor(me)).map(Number).reverse();
+    if (!ids.length) { el.innerHTML = `<div class="empty">None yet.</div>`; return; }
+    const docs = localDocs();
+    const rows = [];
+    for (const id of ids) {
+      const r = await loadRx(id); const d = docs[id];
+      rows.push(`<tr><td>#${id}</td><td>${d ? esc(rxName(d)) : "-"}<div class="meta">${d ? esc(d.patientName) : ""}</div></td>
+        <td class="mono">${short(r.rx.patient)}</td><td>${r.rx.remainingQty}/${r.rx.totalQty}</td><td>${statusPill(r)}</td>
+        <td>${Number(r.rx.status) === 1 ? `<button class="btn small danger" onclick="revokeRx(${id})">Revoke</button>` : ""}</td></tr>`);
+    }
+    el.innerHTML = `<table><tr><th>#</th><th>Medication</th><th>Patient</th><th>Left</th><th>Status</th><th></th></tr>${rows.join("")}</table>`;
+  } catch (e) { el.innerHTML = `<div class="msg show err">${esc(errText(e))}</div>`; }
+}
+async function revokeRx(id) {
+  if (!confirm(`Revoke prescription #${id}? It stops working at every pharmacy immediately.`)) return;
+  try { const tx = await contract(true).revoke(id); await tx.wait(); renderDoctorList(); }
+  catch (e) { alert(errText(e)); }
+}
+
+// ---------------- PHARMACY ----------------
+let scanner = null;
+$("scanBtn").onclick = async () => {
+  try {
+    if (scanner) { await scanner.stop(); scanner = null; $("scanBtn").textContent = "Use camera"; return; }
+    scanner = new Html5Qrcode("reader");
+    $("scanBtn").textContent = "Stop camera";
+    await scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 260 }, async (text) => {
+      await scanner.stop(); scanner = null; $("scanBtn").textContent = "Use camera";
+      $("pickupText").value = text; readPickup();
+    });
+  } catch (e) { scanner = null; $("scanBtn").textContent = "Use camera"; show("pharmMsg", "Camera not available here: " + errText(e) + ". Upload an image or paste the code instead.", "err"); }
+};
+$("scanFile").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const s = new Html5Qrcode("reader"); const text = await s.scanFile(f, false); $("pickupText").value = text; readPickup(); }
+  catch (err) { show("pharmMsg", "Could not find a QR code in that image.", "err"); }
+  e.target.value = "";
+};
+$("readPickupBtn").onclick = readPickup;
+
+async function readPickup() {
+  hide("pharmMsg");
+  const out = $("pharmResult");
+  try {
+    const p = dec($("pickupText").value);
+    if (p.c && contractAddr && p.c.toLowerCase() !== contractAddr.toLowerCase()) throw new Error("This QR belongs to a different contract.");
+    if (!p.id || !p.s) throw new Error("Not a pickup QR.");
+    const c = contract();
+    const r = await loadRx(p.id);
+    const now = Math.floor(Date.now() / 1000);
+    const h = await c.pickupMessageHash(p.id, p.d, p.n);
+    const signerAddr = ethers.verifyMessage(ethers.getBytes(h), p.s);
+    const isPatient = signerAddr.toLowerCase() === r.rx.patient.toLowerCase();
+    const isDelegate = !isPatient && await c.delegates(p.id, signerAddr);
+    const authentic = p.doc && docHash(p.doc) === r.rx.contentHash;
+    const fresh = now <= p.d;
+    const check = (good, text, warn) => `<div><span class="dot ${good ? "y" : warn ? "w" : "n"}">${good ? "✓" : warn ? "!" : "✕"}</span>${text}</div>`;
+    currentPickup = p;
+    out.innerHTML = `
+      <div class="rx-head"><div><div class="rx-title">${p.doc ? esc(rxName(p.doc)) : "Prescription #" + p.id}</div><div class="meta">#${p.id}</div></div><div>${statusPill(r)}</div></div>
+      <div class="verify">
+        ${check(authentic, authentic ? "Details match the doctor's on-chain fingerprint" : "Details do NOT match the on-chain fingerprint")}
+        ${check(isPatient || isDelegate, isPatient ? "Signed by the patient's wallet" : isDelegate ? "Signed by an authorized caregiver" : "Not signed by the patient or a caregiver")}
+        ${check(fresh, fresh ? `QR valid for ${Math.max(0, p.d - now)} more seconds` : "QR expired, ask the patient to refresh it")}
+        ${check(r.doctor.active, r.doctor.active ? `Prescriber ${esc(r.doctor.name)} is licensed and active` : "Prescriber is suspended")}
+        ${Number(r.rx.flagCount) ? check(false, `${r.rx.flagCount} flag(s) raised by other pharmacists`, true) : ""}
+      </div>
+      ${docBlock(p.doc)}
+      ${rxStats(r)}
+      <div class="grid mt">
+        <div><label>Units to dispense</label><input id="pQty" type="number" min="1" value="${r.avail}"></div>
+        <div style="align-self:end"><button class="btn" id="dispenseBtn" ${authentic && (isPatient || isDelegate) && fresh && r.avail > 0 ? "" : "disabled"}>Dispense</button></div>
+      </div>
+      <div class="row mt">
+        <select id="pFlag" style="max-width:220px">${Object.entries(FLAG_REASONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+        <button class="btn small danger" id="flagBtn">Flag concern</button>
+      </div>`;
+    $("dispenseBtn").onclick = dispenseNow;
+    $("flagBtn").onclick = flagNow;
+    if (r.avail === 0) show("pharmMsg", r.next ? `Nothing available now. Next pickup opens ${fmtDate(r.next)}.` : await c.checkDispensable(p.id, 1) || "Nothing available.", "err");
+  } catch (e) { out.innerHTML = `<div class="empty">Waiting for a pickup QR.</div>`; show("pharmMsg", errText(e), "err"); }
+}
+async function dispenseNow() {
+  if (!signer) return connect();
+  const p = currentPickup; const qty = parseInt($("pQty").value);
+  try {
+    const ph = await contract().pharmacies(me);
+    if (!ph.active) throw new Error("This wallet is not an active pharmacy.");
+    const pre = await contract().checkDispensable(p.id, qty);
+    if (pre) throw new Error(pre);
+    show("pharmMsg", "Confirm in your wallet…");
+    const tx = await contract(true).dispense(p.id, qty, p.d, p.n, p.s);
+    await tx.wait();
+    $("pharmMsg").className = "msg show ok";
+    await readPickup(); // refresh balances shown on screen
+    $("pharmMsg").className = "msg show ok";
+    $("pharmMsg").innerHTML = `Dispensed ${qty} unit(s). The balance is updated for every pharmacy. ${link(tx.hash)}`;
+    $("dispenseBtn").disabled = true;
+  } catch (e) { show("pharmMsg", errText(e), "err"); }
+}
+async function flagNow() {
+  if (!signer) return connect();
+  try {
+    const tx = await contract(true).flag(currentPickup.id, parseInt($("pFlag").value)); await tx.wait();
+    $("pharmMsg").className = "msg show ok"; $("pharmMsg").innerHTML = `Concern recorded. Every pharmacy will see it. ${link(tx.hash)}`;
+  } catch (e) { show("pharmMsg", errText(e), "err"); }
+}
+
+// ---------------- ADMIN ----------------
+async function renderAdmin() {
+  if (!contractAddr) { $("docTable").innerHTML = `<div class="empty">Set the contract address in Settings.</div>`; return; }
+  try {
+    const c = contract();
+    const admin = await c.admin();
+    $("adminAddr").textContent = admin;
+    const isAdmin = me && admin.toLowerCase() === me.toLowerCase();
+    const docs = await c.getDoctors();
+    const drows = await Promise.all(docs.map(async (a) => { const d = await c.doctors(a); return `<tr><td>${esc(d.name)}</td><td>${esc(d.licenseState)}</td><td class="mono">${a}</td><td>${d.active ? '<span class="pill p-good">Active</span>' : '<span class="pill p-bad">Suspended</span>'}</td><td>${isAdmin ? `<button class="btn small ${d.active ? "danger" : "ghost"}" onclick="toggleDoctor('${a}', ${!d.active})">${d.active ? "Suspend" : "Reactivate"}</button>` : ""}</td></tr>`; }));
+    $("docTable").innerHTML = drows.length ? `<table><tr><th>Name</th><th>State</th><th>Wallet</th><th>Status</th><th></th></tr>${drows.join("")}</table>` : `<div class="empty">No doctors yet.</div>`;
+    const phs = await c.getPharmacies();
+    const prows = await Promise.all(phs.map(async (a) => { const p = await c.pharmacies(a); return `<tr><td>${esc(p.name)}</td><td>${esc(p.state)}</td><td class="mono">${a}</td><td>${p.active ? '<span class="pill p-good">Active</span>' : '<span class="pill p-bad">Suspended</span>'}</td><td>${isAdmin ? `<button class="btn small ${p.active ? "danger" : "ghost"}" onclick="togglePharmacy('${a}', ${!p.active})">${p.active ? "Suspend" : "Reactivate"}</button>` : ""}</td></tr>`; }));
+    $("phTable").innerHTML = prows.length ? `<table><tr><th>Name</th><th>State</th><th>Wallet</th><th>Status</th><th></th></tr>${prows.join("")}</table>` : `<div class="empty">No pharmacies yet.</div>`;
+  } catch (e) { $("docTable").innerHTML = `<div class="msg show err">${esc(errText(e))}</div>`; }
+}
+$("addDocBtn").onclick = async () => {
+  if (!signer) return connect();
+  try {
+    const a = ethers.getAddress($("aDocAddr").value.trim());
+    const code = $("aDocCode").value.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) throw new Error("The code must be 6 letters or digits.");
+    const hash = ethers.solidityPackedKeccak256(["address", "string"], [a, code]);
+    show("docMsg", "Confirm in your wallet…");
+    const tx = await contract(true).setDoctor(a, $("aDocName").value.trim(), $("aDocState").value.trim().toUpperCase(), hash, true);
+    await tx.wait();
+    $("docMsg").className = "msg show ok"; $("docMsg").innerHTML = `Doctor saved. ${link(tx.hash)}`;
+    $("aDocCode").value = ""; renderAdmin();
+  } catch (e) { show("docMsg", errText(e), "err"); }
+};
+$("addPhBtn").onclick = async () => {
+  if (!signer) return connect();
+  try {
+    const a = ethers.getAddress($("aPhAddr").value.trim());
+    show("phMsg", "Confirm in your wallet…");
+    const tx = await contract(true).setPharmacy(a, $("aPhName").value.trim(), $("aPhState").value.trim().toUpperCase(), true);
+    await tx.wait();
+    $("phMsg").className = "msg show ok"; $("phMsg").innerHTML = `Pharmacy saved. ${link(tx.hash)}`;
+    renderAdmin();
+  } catch (e) { show("phMsg", errText(e), "err"); }
+};
+async function toggleDoctor(a, active) {
+  try { const tx = await contract(true).setDoctorActive(a, active); await tx.wait(); renderAdmin(); } catch (e) { alert(errText(e)); }
+}
+async function togglePharmacy(a, active) {
+  try {
+    const p = await contract().pharmacies(a);
+    const tx = await contract(true).setPharmacy(a, p.name, p.state, active); await tx.wait(); renderAdmin();
+  } catch (e) { alert(errText(e)); }
+}
+
+// ---------------- AUDIT ----------------
+$("auditBtn").onclick = async () => {
+  const out = $("auditOut");
+  try {
+    const id = parseInt($("auditId").value);
+    const r = await loadRx(id);
+    if (Number(r.rx.status) === 0) throw new Error("No prescription with that number.");
+    let history = "";
+    try {
+      const c = contract();
+      const logs = (await Promise.all([
+        c.queryFilter(c.filters.PrescriptionIssued(id)), c.queryFilter(c.filters.Dispensed(id)),
+        c.queryFilter(c.filters.Revoked(id)), c.queryFilter(c.filters.Flagged(id)),
+      ])).flat().sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+      const names = {};
+      const nameOf = async (a, kind) => { if (!names[a]) names[a] = kind === "ph" ? (await c.pharmacies(a)).name : (await c.doctors(a)).name; return names[a] || short(a); };
+      const rows = [];
+      for (const l of logs) {
+        const a = l.args; let what = "";
+        if (l.fragment.name === "PrescriptionIssued") what = `Issued by ${esc(await nameOf(a.doctor))}`;
+        if (l.fragment.name === "Dispensed") what = `${a.qty} unit(s) dispensed at ${esc(await nameOf(a.pharmacy, "ph"))}, ${a.remainingQty} left`;
+        if (l.fragment.name === "Revoked") what = `Revoked`;
+        if (l.fragment.name === "Flagged") what = `Flagged by ${esc(await nameOf(a.pharmacy, "ph"))}: ${FLAG_REASONS[Number(a.reasonCode)]}`;
+        rows.push(`<tr><td>${what}</td><td>${link(l.transactionHash, "tx")}</td></tr>`);
+      }
+      history = `<h3 class="mt">History</h3><table>${rows.join("")}</table>`;
+    } catch { history = `<div class="hint mt">History not available from this network endpoint.</div>`; }
+    out.innerHTML = `<div class="rx"><div class="rx-head"><div class="rx-title">Prescription #${id}</div>${statusPill(r)}</div>${rxStats(r)}
+      <div class="meta mt">Fingerprint <span class="mono">${r.rx.contentHash}</span></div>${history}</div>`;
+  } catch (e) { out.innerHTML = `<div class="msg show err">${esc(errText(e))}</div>`; }
+};
+
+// ---------------- SETTINGS ----------------
+$("contractInput").value = contractAddr;
+$("saveContract").onclick = () => {
+  try { contractAddr = ethers.getAddress($("contractInput").value.trim()); store.set("os.contract", contractAddr); show("setMsg", "Saved.", "ok"); renderWho(); }
+  catch { show("setMsg", "That is not a valid address.", "err"); }
+};
+
+// ---------------- boot ----------------
+(function boot() {
+  const m = location.hash.match(/rx=([A-Za-z0-9_-]+)/);
+  if (m) {
+    const p = importCode(m[1], "importMsg");
+    if (p) history.replaceState(null, "", location.pathname + (contractAddr ? `?contract=${contractAddr}` : ""));
+  }
+  if (!contractAddr) { goTab("settings"); show("setMsg", "Paste the deployed contract address to get started.", "info"); }
+  else if (m) goTab("patient");
+  else goTab("doctor");
+  renderMeds();
+})();
+</script>
+</body>
+</html>
